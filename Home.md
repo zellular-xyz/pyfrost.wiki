@@ -27,7 +27,7 @@ Detailed information about each function, including their input and output forma
 
 ## Network
 
-As illustrated in [Figure 1](#Components), our PyFrost implementation utilizes [py-libp2p](https://github.com/libp2p/py-libp2p) as the foundational network protocol for *multi-party communication (MPC)*. This is crucial for both Distributed Key Generation (DKG) and signature issuance processes. In our network architecture, the nodes act as servers. They await instructions from either the *DKG initiator* or the *Signature aggregator (SA)*. These nodes execute the appropriate functions (handlers) upon receiving calls from the DKG initiator or SA. In this setup, the DKG initiator and SA take on the client roles within our system.
+As illustrated in [Figure 1](#Components), our PyFrost implementation employs a peer-to-peer (P2P) architecture as the foundation for Multi-Party Communication (MPC). Communication is facilitated using [py-libp2p](https://github.com/libp2p/py-libp2p) or the HTTP protocol as the network protocol. This setup is vital for both Distributed Key Generation (DKG) and the signature issuance processes. Within our network architecture, nodes serve as servers, awaiting instructions from either the DKG initiator or the Signature Aggregator (SA). Upon receiving calls from the DKG initiator or SA, these nodes execute the corresponding functions (handlers). In this architecture, the DKG initiator and SA take the roles of clients within our system.
 
 <div align="center" id="Components">
     <img src="images/PyFrost-System-dark.svg" alt="PyFrost System Components">
@@ -36,29 +36,45 @@ As illustrated in [Figure 1](#Components), our PyFrost implementation utilizes [
 
 ### Node
 
-Nodes in the PyFrost network are the fundamental units participating in the Multi-Party Communication (MPC) process. Each Node essentially functions as a `py-libp2p` server, receiving incoming requests (e.g., `round1` of DKG or `sign`), processing these requests, and invoking corresponding functions in PyFrost to fulfill them. Nodes are also responsible for maintaining data (utilizing a database if necessary) and authorizing the caller of a request while verifying its permissions. Additionally, Nodes offer a feature that allows developers to validate data to be signed, using a decorator. For more information, read `/home/say/Project/Muon/pyfrost/pyfrost/network/examples/abstracts.py`.
+Nodes are the fundamental units of the PyFrost network, participating actively in the Multi-Party Communication (MPC) process. Each node effectively functions as a `py-libp2p` or `HTTP` server, handling incoming requests (e.g., `round1` of DKG or `sign`), processing these requests, and invoking PyFrost's corresponding functions to fulfill them. Nodes are also tasked with maintaining data (utilizing a database when necessary) and ensuring the authenticity and authorization of request callers. Moreover, nodes offer a feature enabling developers to validate data before signing, using a decorator. The code examples are accessible at `pyfrost/examples/libp2p/node.py` and `pyfrost/examples/http/node.py`.
 
 ### Distributed Key Generation (DKG) Initiator
 
-The Distributed Key Generation (DKG) Initiator is a `py-libp2p` client responsible for initiating the DKG process and maintaining the generated key upon receiving a response. Specifically, the DKG Initiator invokes `round1` on Nodes selected from a group of $n$ Nodes designated as participants in the DKG process and receives the data that should be broadcasted to all Nodes in the party along with a request for `round2` initiation. Upon the completion of `round2`, the DKG initiator receives encrypted data from every Node that should be unpacked, aggregated, and sent to its corresponding Nodes upon calling for `round3`; after which the DKG completes (if no complaints are raised), and the DKG Initiator receives the distributed key and the public share of each Node.
+The DKG Initiator, operating as a `py-libp2p` or `HTTP` client, is charged with initiating the DKG process and managing the generated keys upon response reception. Specifically, the DKG Initiator calls `round1` on selected nodes from a group of $n$ nodes designated for participation in the DKG process. It then receives data for broadcasting to all nodes in the party, along with a request to initiate `round2`. Following `round2` completion, the DKG initiator collects encrypted data from each node, which is then unpacked, aggregated, and dispatched to respective nodes for `round3`. Upon successful completion of `round3` (assuming no complaints), the DKG Initiator acquires the distributed key and each node's public share.
 
 <div align="center" id="DKG">
     <img src="images/PyFrost-DKG-dark.svg" alt="PyFrost DKG">
-    <p><i><strong>Figure 2</strong> shows the procedure to generate a distributed key.</i><p>
+    <p><i><strong>Figure 2</strong> illustrates the distributed key generation procedure.</i><p>
 </div>
 
 ### Signature Aggregator (SA)
 
-The Signature Aggregator (SA), similarly, is a `py-libp2p` client that requests the issuance of signatures. To do so, as depicted in [Figure 3](#Nonces), a random nonce should be established between each Node and SA (the concept of this nonce is elaborated in detail in [PyFrost TSS protocol documentation](https://github.com/SAYaghoubnejad/pyfrost/wiki/PyFrost-TSS-Protocol#flexible-round-optimised-threshold-schnorr-signature-frost)). To establish these nonces, the SA first creates a call request indicating the size of the batch of nonces it wants and sends it to the Node. The Node then generates a batch of random numbers, each of which is a set of public-private keys, stores them, and sends the public keys as a response to the SA.
+The Signature Aggregator (SA) operates similarly as a `py-libp2p` or `HTTP` client, tasked with requesting signature issuances. As shown in [Figure 3](#Nonces), establishing a random nonce between each Node and the SA is critical (the nonce concept is detailed in the [PyFrost TSS protocol documentation](https://github.com/SAYaghoubnejad/pyfrost/wiki/PyFrost-TSS-Protocol#flexible-round-optimised-threshold-schnorr-signature-frost)). To establish these nonces, the SA sends a call request indicating the desired batch size of nonces to the Node. The Node then generates a batch of random numbers, each representing a set of public-private keys, stores them, and sends the public keys back to the SA.
 
-To issue a signature, the SA again creates a call and sends it to the Nodes, accompanied by a list of nonces, each containing a public nonce generated by the respective Nodes. Then each Node validates the data to be signed, retrieves its share from the distributed key and its private part of nonce it generated, signs the data, nonce and others nonces with its share, and sends the signed data along with the signature to the SA to be aggregated with other signatures. This process is shown in [Figure 4](#Sign).
+For signature issuance, the SA creates another call and sends it to the Nodes, along with a list of nonces, each comprising a public nonce generated by the respective Nodes. Each Node then validates the data to be signed, retrieves its share from the distributed key and its private part of the nonce it generated, signs the data and nonces with its share, and sends the signed data along with the signature back to the SA for aggregation with other signatures. This process is depicted in [Figure 4](#Sign).
 
 <div align="center" id="Nonces">
     <img src="images/PyFrost-Nonces-dark.svg" alt="PyFrost Nonces">
-    <p><i><strong>Figure 3</strong> indicates nonce(s) exchange between Nodes and SA.</i><p>
+    <p><i><strong>Figure 3</strong> highlights the nonce exchange between Nodes and the SA.</i><p>
 </div>
 
 <div align="center" id="Sign">
     <img src="images/PyFrost-Sign-dark.svg" alt="PyFrost Sign">
-    <p><i><strong>Figure 4</strong> depicts how a signature is issued in PyFrost.</i><p>
+    <p><i><strong>Figure 4</strong> demonstrates the signature issuance process in PyFrost.</i><p>
 </div>
+
+## How to Build a Network Using PyFrost?
+
+To implement a P2P network for issuing **Frost** signatures, specific steps must be followed. This involves implementing several abstract methods within our system, which we will discuss in the following section. Then, by running *Nodes* (as demonstrated in `pyfrost/examples/http/node.py` and `pyfrost/examples/libp2p/node.py`) along with the *SA* and *DKG Initiator* (as shown in `pyfrost/examples/http/example.py` and `pyfrost/examples/libp2p/example.py`), you can establish your own network.
+
+### Abstract Methods
+
+To inherit from the `pyfrost/network_http` or `pyfrost/network_libp2p` module, certain functions need to be implemented. These are detailed in `pyfrost/network_http/abstract.py` or `pyfrost/network_libp2p/abstract.py`, respectively. These files consist of three abstract classes:
+
+1. **DataManager**: This class is responsible for maintaining the data source of nonces and keys. By implementing the six methods: `get_nonce`, `set_nonce`, `remove_nonce`, `get_key`, `set_key`, and `remove_key`, developers can utilize any desired databases or data structures they wish to store the data regarding nonces and keys.
+
+2. **NodesInfo**: This class is used to retrieve data regarding nodes from a data source through `lookup_node` and `get_all_nodes` functions.
+
+3. **Validators**: This class checks if a caller of a method has the authority to call that method, which is done in `caller_validator`. Additionally, this class has a `data_validator` method that checks the validity of data that is going to be signed.
+
+For more information on these abstract classes and methods, feel free to explore the source code available at `pyfrost/network_http/abstract.py` or `pyfrost/network_libp2p/abstract.py`. You can also review our example implementations at `pyfrost/examples/http/abstracts.py` and `pyfrost/examples/libp2p/abstracts.py`.
